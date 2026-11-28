@@ -1,0 +1,1 @@
+window.CHEM_PAST = [];

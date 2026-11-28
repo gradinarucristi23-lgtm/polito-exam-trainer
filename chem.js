@@ -261,8 +261,22 @@ function permute(a) { if (a.length <= 1) return [a]; const out = []; a.forEach((
 
 const OX_SPECIES = [['KMnO4', 0, 'Mn'], ['K2Cr2O7', 0, 'Cr'], ['H2SO4', 0, 'S'], ['H2SO3', 0, 'S'], ['HNO3', 0, 'N'], ['HNO2', 0, 'N'], ['NH3', 0, 'N'], ['NH4', 1, 'N'], ['CO3', -2, 'C'], ['HClO4', 0, 'Cl'], ['HClO3', 0, 'Cl'], ['HClO', 0, 'Cl'], ['PO4', -3, 'P'], ['H3PO4', 0, 'P'], ['Fe2O3', 0, 'Fe'], ['SO2', 0, 'S'], ['SO3', 0, 'S'], ['N2O', 0, 'N'], ['NO2', 0, 'N'], ['N2O5', 0, 'N'], ['CrO4', -2, 'Cr'], ['MnO2', 0, 'Mn'], ['Na2S2O3', 0, 'S'], ['CH4', 0, 'C'], ['CO', 0, 'C'], ['MnO4', -1, 'Mn'], ['Cr2O7', -2, 'Cr'], ['NO3', -1, 'N'], ['ClO2', -1, 'Cl'], ['K2MnO4', 0, 'Mn'], ['CaH2', 0, 'Ca']];
 const KNOWN_OX = { O: -2, H: 1, K: 1, Na: 1, Li: 1, Ca: 2, Mg: 2, Ba: 2 };
+const CLASSES = ['basic oxide', 'acidic oxide (anhydride)', 'hydroxide', 'oxoacid', 'hydracid', 'salt', 'metal hydride'];
+const CLASSIFY = [['Na2O', 0], ['CaO', 0], ['Fe2O3', 0], ['MgO', 0], ['K2O', 0], ['CuO', 0], ['SO3', 1], ['CO2', 1], ['N2O5', 1], ['Cl2O7', 1], ['SO2', 1], ['P4O10', 1], ['NaOH', 2], ['Ca(OH)2', 2], ['Al(OH)3', 2], ['Fe(OH)3', 2], ['H2SO4', 3], ['HNO3', 3], ['HClO4', 3], ['H3PO4', 3], ['H2CO3', 3], ['HCl', 4], ['HBr', 4], ['H2S', 4], ['HF', 4], ['KNO3', 5], ['CaCO3', 5], ['NaCl', 5], ['Na2SO4', 5], ['FeCl3', 5], ['NaH', 6], ['CaH2', 6], ['LiH', 6]];
+const CLASS_WHY = ['metal + oxygen', 'non-metal + oxygen', 'metal + OH⁻ groups', 'H + non-metal + O', 'H + non-metal, no oxygen (acid in water)', 'cation of a base + anion of an acid', 'metal + hydrogen (H has oxidation number −1)'];
+// [reactants, product, wrongs, type]  type: b basic oxide + water, a anhydride + water, s oxide + oxide, n acid + base, m metal + acid
+const PRODUCTS = [['Na2O + H2O', 'NaOH', ['Na(OH)2', 'NaH', 'Na2O2', 'Na2CO3'], 'b'], ['CaO + H2O', 'Ca(OH)2', ['CaOH', 'CaH2', 'CaO2', 'Ca(OH)3'], 'b'], ['MgO + H2O', 'Mg(OH)2', ['MgOH', 'MgH2', 'MgO2', 'Mg(OH)3'], 'b'], ['K2O + H2O', 'KOH', ['K(OH)2', 'KH', 'K2O2', 'K2CO3'], 'b'],
+  ['SO3 + H2O', 'H2SO4', ['H2SO3', 'H2S', 'HSO4', 'S(OH)2'], 'a'], ['SO2 + H2O', 'H2SO3', ['H2SO4', 'H2S', 'HSO3', 'H2SO2'], 'a'], ['CO2 + H2O', 'H2CO3', ['HCO3', 'H2CO2', 'C(OH)2', 'H2C2O4'], 'a'], ['N2O5 + H2O', 'HNO3', ['HNO2', 'H2NO3', 'HN2O5', 'NH3'], 'a'], ['N2O3 + H2O', 'HNO2', ['HNO3', 'H2NO2', 'HN2O3', 'NH4OH'], 'a'], ['Cl2O7 + H2O', 'HClO4', ['HClO3', 'HClO', 'HCl', 'H2ClO4'], 'a'], ['Cl2O + H2O', 'HClO', ['HClO2', 'HClO4', 'HCl', 'Cl(OH)2'], 'a'], ['P4O10 + H2O', 'H3PO4', ['H3PO3', 'H2PO4', 'PH3', 'H3PO5'], 'a'],
+  ['CaO + CO2', 'CaCO3', ['CaCO2', 'CaC2', 'Ca(CO3)2', 'CaO2'], 's'], ['Na2O + SO3', 'Na2SO4', ['Na2SO3', 'NaSO4', 'Na2S', 'Na2S2O3'], 's'],
+  ['H2SO4 + KOH', 'K2SO4', ['KSO4', 'K2SO3', 'K2S', 'K(SO4)2'], 'n'], ['HNO3 + Ca(OH)2', 'Ca(NO3)2', ['CaNO3', 'Ca(NO2)2', 'Ca3N2', 'Ca2NO3'], 'n'], ['H3PO4 + NaOH', 'Na3PO4', ['NaPO4', 'Na3PO3', 'Na2PO4', 'Na3P'], 'n'],
+  ['Zn + HCl', 'ZnCl2', ['ZnCl', 'ZnH2', 'ZnCl3', 'Zn(ClO)2'], 'm'], ['Mg + H2SO4', 'MgSO4', ['Mg2SO4', 'MgSO3', 'MgS', 'Mg(SO4)2'], 'm']];
+const PROD_WHY = { b: 'Basic oxide + water → hydroxide (the metal keeps its oxidation number)', a: 'Acidic oxide (anhydride) + water → oxoacid with the same oxidation number of the non-metal', s: 'Basic oxide + acidic oxide → salt (oxoanion from the anhydride)', n: 'Acid + hydroxide → salt + water (neutral formula from the ion charges)', m: 'Active metal + non-oxidizing acid → salt + H₂' };
 function nomenclature(L) {
-  const kind = pickByLevel(L, [[1, 3, 'n2f'], [2, 4, 'f2n'], [3, 6, 'ox']]);
+  const kind = pickByLevel(L, [[1, 3, 'n2f'], [2, 4, 'f2n'], [3, 6, 'ox'], [1, 3, 'class'], [2, 5, 'prod']]);
+  if (kind === 'class') { const [f, c] = rnd.pick(CLASSIFY);
+    return mk5('nomenclature', L, `${ce(f)} is classified as`, CLASSES[c], CLASSES.filter((x, i) => i !== c), `${ce(f)}: ${CLASS_WHY[c]} → ${CLASSES[c]}.`); }
+  if (kind === 'prod') { const [re, p, w, t] = rnd.pick(PRODUCTS); const st = x => opt(ce(x), null, x);
+    return mk5('nomenclature', L, `Complete the reaction ${m(r`\ce{${re} -> ?}`)}. The main product (apart from ${ce('H2O')} or ${ce('H2')}) is`, st(p), w.map(st), `${PROD_WHY[t]}: ${ce(p)}.`); }
   if (kind === 'ox') {
     const [f, q, tgt] = rnd.pick(OX_SPECIES.filter(s => s[2] !== 'Ca')); const c = parseFormula(f);
     let known = 0; for (const [e, n] of Object.entries(c)) if (e !== tgt) known += KNOWN_OX[e] * n;
@@ -368,7 +382,16 @@ function vsepr(L) {
 const SIGMAPI = [['N2', 1, 2], ['O2', 1, 1], ['CO2', 2, 2], ['HCN', 2, 2], ['C2H4', 5, 1], ['C2H2', 3, 2], ['H2O', 2, 0], ['CH2O', 3, 1], ['C2H6', 7, 0], ['SO3', 3, 1], ['HCOOH', 4, 1], ['CH3CN', 5, 2]];
 const BONDTYPE = [['NaCl', 'ionic'], ['KF', 'ionic'], ['MgO', 'ionic'], ['CaO', 'ionic'], ['LiF', 'ionic'], ['KCl', 'ionic'], ['BaO', 'ionic'], ['HCl', 'polar covalent'], ['H2O', 'polar covalent'], ['NH3', 'polar covalent'], ['CO', 'polar covalent'], ['Cl2', 'non-polar covalent'], ['H2', 'non-polar covalent'], ['O2', 'non-polar covalent'], ['N2', 'non-polar covalent'], ['F2', 'non-polar covalent'], ['Cu', 'metallic'], ['Fe', 'metallic'], ['Na', 'metallic']];
 function bonding(L) {
-  const kind = pickByLevel(L, [[1, 3, 'type'], [2, 5, 'sp'], [3, 6, 'lattice'], [4, 6, 'res']]);
+  const kind = pickByLevel(L, [[1, 3, 'type'], [2, 5, 'sp'], [3, 6, 'lattice'], [4, 6, 'res'], [2, 6, 'benergy']]);
+  if (kind === 'benergy') {
+    const BE = { 'H-H': 436, 'Cl-Cl': 243, 'H-Cl': 431, 'Br-Br': 193, 'H-Br': 366, 'F-F': 155, 'H-F': 567, 'O=O': 498, 'O-H': 463, 'N#N': 945, 'N-H': 391, 'C-H': 413, 'C=O': 799 };
+    const RX = [['H2 + Cl2 -> 2HCl', { 'H-H': 1, 'Cl-Cl': 1 }, { 'H-Cl': 2 }], ['H2 + Br2 -> 2HBr', { 'H-H': 1, 'Br-Br': 1 }, { 'H-Br': 2 }], ['H2 + F2 -> 2HF', { 'H-H': 1, 'F-F': 1 }, { 'H-F': 2 }],
+      ['2H2 + O2 -> 2H2O', { 'H-H': 2, 'O=O': 1 }, { 'O-H': 4 }], ['N2 + 3H2 -> 2NH3', { 'N#N': 1, 'H-H': 3 }, { 'N-H': 6 }], ['CH4 + 2O2 -> CO2 + 2H2O', { 'C-H': 4, 'O=O': 2 }, { 'C=O': 2, 'O-H': 4 }]];
+    const [eq, br, fo] = rnd.pick(RX); const sum = o => Object.entries(o).reduce((s, [b, n]) => s + BE[b] * n, 0), one = o => Object.keys(o).reduce((s, b) => s + BE[b], 0);
+    const brk = sum(br), frm = sum(fo), dH = brk - frm; const lab = b => b.replace('-', '–').replace('#', '≡');
+    const table = [...new Set([...Object.keys(br), ...Object.keys(fo)])].map(b => `${lab(b)} ${BE[b]}`).join(', ');
+    return numQ('bonding', L, `Using the average bond energies (kJ/mol) ${table}, the enthalpy change of ${m(r`\ce{${eq}}`)} is about`, dH, [frm - brk, one(br) - one(fo), -(brk + frm), brk], 'kJ', `${m(r`\Delta H \approx \sum E_{broken} - \sum E_{formed}`)} ${m(`= ${brk} - ${frm} = ${dH}`)} kJ (negative: the bonds formed are stronger, exothermic).`, 3, { noGeneric: true });
+  }
   if (kind === 'type') { const [f, t] = rnd.pick(BONDTYPE); const all = ['ionic', 'polar covalent', 'non-polar covalent', 'metallic', 'hydrogen bond'];
     return mk5('bonding', L, `The chemical bond in ${ce(f)} is mainly`, t, all.filter(x => x !== t), `Compare electronegativities: a large difference (metal + non-metal) gives an ionic bond, a small non-zero difference a polar covalent bond, identical atoms a non-polar covalent bond; metals are held by metallic bonding.`, { fixed: all }); }
   if (kind === 'sp') { const [f, s, p] = rnd.pick(SIGMAPI); const st = (a, b) => opt(m(`${a}\\ \\sigma,\\ ${b}\\ \\pi`), null, a + '|' + b);
@@ -420,9 +443,23 @@ function imf(L) {
 }
 /* gases */
 const GASES = ['O2', 'N2', 'CO2', 'CH4', 'H2', 'He', 'NH3', 'SO2', 'Cl2', 'Ar', 'C3H8', 'NO2'];
-function gases(L) {
-  const kind = pickByLevel(L, [[1, 2, 'V'], [2, 3, 'P'], [2, 4, 'dens'], [3, 4, 'Mfromd'], [3, 5, 'dalton'], [4, 5, 'graham'], [5, 6, 'rms'], [4, 6, 'stp'], [1, 3, 'comb']]);
+function gases(L, used, mid1) {
+  const kind = pickByLevel(L, [[1, 2, 'V'], [2, 3, 'P'], [2, 4, 'dens'], [3, 4, 'Mfromd'], [3, 5, 'dalton'], [4, 5, 'graham'], [5, 6, 'rms'], [4, 6, 'stp'], [1, 3, 'comb'], [1, 3, 'boyle'], [1, 3, 'charles'], [2, 4, 'gl'], [2, 4, 'avog'], [2, 5, 'air']].filter(k => !mid1 || !['graham', 'rms'].includes(k[2])));
   const g = rnd.pick(GASES), M = MM(g);
+  if (kind === 'boyle') { const P1 = rnd.pick([1, 1.5, 2, 3, 4]), V1 = rnd.pick([2, 4, 5, 6, 10, 12]); let V2 = rnd.pick([1, 1.5, 2, 3, 8, 15, 20]); if (V2 === V1) V2 = V1 * 2; const P2 = P1 * V1 / V2;
+    return numQ('gases', L, `At constant temperature, a gas at ${m(P1 + r`\ \mathrm{atm}`)} occupies ${m(V1 + r`\ \mathrm{L}`)}. If its volume becomes ${m(V2 + r`\ \mathrm{L}`)}, its pressure is`, P2, [P1 * V2 / V1, P1 * V1 * V2, V1 / V2, P1 + V1 - V2], 'atm', `Isothermal (Boyle): ${m(r`P_1V_1=P_2V_2`)} → ${m(r`P_2=\frac{${P1}\cdot ${V1}}{${V2}}`)}.`); }
+  if (kind === 'charles' || kind === 'gl') { const t1 = rnd.pick([20, 25, 27, 50]), t2 = rnd.pick([100, 127, 150, 227, 327, -73]); const x1 = kind === 'charles' ? rnd.pick([1, 2, 5, 10]) : rnd.pick([1, 1.5, 2, 3]); const x2 = x1 * T(t2) / T(t1);
+    const w = kind === 'charles' ? ['pressure', 'volume', 'L', 'V', 'Charles'] : ['volume (rigid sealed container)', 'pressure', 'atm', 'P', 'Gay-Lussac'];
+    return numQ('gases', L, `At constant ${w[0]}, a gas has a ${w[1]} of ${m(x1 + r`\ \mathrm{` + w[2] + '}')} at ${m(t1 + r`\ ^\circ\mathrm{C}`)}. At ${m(t2 + r`\ ^\circ\mathrm{C}`)} its ${w[1]} is`, x2, [x1 * t2 / t1, x1 * T(t1) / T(t2), x1 * (t2 - t1) / 273, x1], w[2], `${w[4]}: ${m(r`\frac{${w[3]}_1}{T_1}=\frac{${w[3]}_2}{T_2}`)} with temperatures in kelvin: ${m(r`${w[3]}_2=${x1}\cdot\frac{${sig(T(t2), 5)}}{${sig(T(t1), 5)}}`)}.`); }
+  if (kind === 'avog') { const n1 = rnd.pick([0.5, 1, 2, 4]), V1 = rnd.pick([5, 10, 12, 24]), n2 = n1 + rnd.pick([0.5, 1, 2, 3]); const V2 = V1 * n2 / n1;
+    return numQ('gases', L, `At constant ${m('T')} and ${m('P')}, a balloon containing ${m(n1 + r`\ \mathrm{mol}`)} of gas has a volume of ${m(V1 + r`\ \mathrm{L}`)}. After adding gas up to a total of ${m(n2 + r`\ \mathrm{mol}`)}, the volume is`, V2, [V1 * n1 / n2, V1 + n2 - n1, V1 * n2, V1], 'L', `Avogadro's law: ${m(r`\frac{V_1}{n_1}=\frac{V_2}{n_2}`)} (at the same ${m('T')} and ${m('P')}, equal volumes contain equal numbers of moles).`); }
+  if (kind === 'air') { const Mair = 0.78 * MM('N2') + 0.21 * MM('O2') + 0.01 * MM('Ar'); const form = rnd.int(1, 3);
+    if (form === 1) return numQ('gases', L, `Dry air is about ${m(r`78\%\ \ce{N2}`)}, ${m(r`21\%\ \ce{O2}`)} and ${m(r`1\%\ \ce{Ar}`)} by volume. Its average molar mass is`, Mair, [(MM('N2') + MM('O2') + MM('Ar')) / 3, MM('N2'), MM('O2'), 22.4], 'g/mol', `Volume % = mole %: ${m(r`\bar M=\sum x_iM_i=0.78\cdot 28.02+0.21\cdot 32.00+0.01\cdot 39.95`)}.`, 3, { minRel: 0.02 });
+    if (form === 2) { const tc = rnd.pick([0, 20, 25, 30]), P = rnd.pick([1, 0.9, 1.2]); const d = P * Mair / (R_ATM * T(tc));
+      return numQ('gases', L, `Taking the average molar mass of air as ${m(sig(Mair, 4) + r`\ \mathrm{g/mol}`)}, the density of air at ${m(tc + r`\ ^\circ\mathrm{C}`)} and ${m(P + r`\ \mathrm{atm}`)} is`, d, [P * MM('O2') / (R_ATM * T(tc)), R_ATM * T(tc) / (P * Mair), P * Mair / (R_SI * T(tc)), d * 1.15], 'g/L', `${m(r`d=\frac{P\bar M}{RT}`)}.`); }
+    const [a, b] = rnd.shuffle(GASES.filter(x => x !== 'NO2')).slice(0, 2); const xa = rnd.pick([10, 20, 25, 30, 40, 60, 75, 80]); const Mm = xa / 100 * MM(a) + (1 - xa / 100) * MM(b);
+    if (Math.abs(MM(a) - MM(b)) < 4) throw new Error('close masses');
+    return numQ('gases', L, `A gas mixture contains ${m(xa + r`\%`)} ${ce(a)} and ${m((100 - xa) + r`\%`)} ${ce(b)} by moles. Its average molar mass is`, Mm, [(MM(a) + MM(b)) / 2, xa / 100 * MM(b) + (1 - xa / 100) * MM(a), MM(a) + MM(b), Mm * 1.2], 'g/mol', `${m(r`\bar M=x_aM_a+x_bM_b=${xa / 100}\cdot ${sig(MM(a), 4)}+${sig(1 - xa / 100, 2)}\cdot ${sig(MM(b), 4)}`)}.`, 3, { minRel: 0.02 }); }
   if (kind === 'V') { const mass = rnd.pick([2, 4, 8, 10, 16, 20, 32]); const tc = rnd.pick([0, 20, 25, 27, 50, 100]); const P = rnd.pick([0.5, 1, 1.5, 2, 3]); const V = mass / M * R_ATM * T(tc) / P;
     return numQ('gases', L, `${m(mass + r`\ \mathrm{g}`)} of ${ce(g)} at ${m(tc + r`\ ^\circ\mathrm{C}`)} and ${m(P + r`\ \mathrm{atm}`)} occupy a volume of (ideal gas, ${m(r`R=0.0821\ \mathrm{L\,atm\,mol^{-1}K^{-1}}`)})`, V, [mass / M * R_ATM * (tc || 1) / P, mass * R_ATM * T(tc) / P, mass / M * R_SI * T(tc) / P, mass / M * R_ATM * T(tc) * P], 'L', `${m(r`V=\frac{nRT}{P}`)} with ${m(r`n=\frac{${mass}}{${sig(M, 4)}}`)} mol and ${m(r`T=${T(tc)}\ \mathrm{K}`)}.`); }
   if (kind === 'P') { const n = rnd.pick([0.25, 0.5, 1, 1.5, 2]); const V = rnd.pick([2, 5, 10, 20]); const tc = rnd.pick([0, 25, 50, 127, 227]); const P = n * R_ATM * T(tc) / V;
@@ -695,19 +732,29 @@ const TOPICS = [
   { id: 'electrochem', name: 'Electrochemistry', gen: electrochem }, { id: 'kinetics', name: 'Kinetics', gen: kinetics },
   { id: 'concepts1', name: 'Theory: atoms to bonds (Midterm 1)', gen: conceptQ(1) }, { id: 'concepts2', name: 'Theory: gases to kinetics (Midterm 2)', gen: conceptQ(2) },
 ];
+// Real past computer-test questions (chempast.js, Desktop copy only): only the ones with a checked answer are used.
+const PAST = (G.CHEM_PAST || []).filter(x => Number.isInteger(x.a) && x.o && x.a < x.o.length);
+function pastQ(L, used) {
+  const pool = PAST.filter(x => !used || !used.has('past' + x.n)); if (!pool.length) throw new Error('no more past questions');
+  const x = rnd.pick(pool);
+  return { topic: 'past', level: L, q: x.q + `<div class="small muted" style="margin-top:4px">Real past question #${x.n}</div>`, opts: x.o.slice(), ans: x.a, sol: x.why || '', thId: 'past' + x.n };
+}
+if (PAST.length) TOPICS.push({ id: 'past', name: `Past exam questions (real bank, ${PAST.length})`, gen: pastQ });
 const TOPIC_NAME = Object.fromEntries(TOPICS.map(t => [t.id, t.name]));
+const HIDDEN = [{ id: 'gases1', name: 'Gases', gen: (L, u) => gases(L, u, true) }]; // Midterm 1: no kinetic theory (not in the announced topics)
 function generate(topicId, level, used) {
-  const t = TOPICS.find(x => x.id === topicId); let last;
+  const t = TOPICS.find(x => x.id === topicId) || HIDDEN.find(x => x.id === topicId); let last;
   for (let i = 0; i < 80; i++) { try { const q = t.gen(level, used); q.topicName = t.name; return q; } catch (e) { last = e; } }
   throw last;
 }
 // Topics announced by Prof. Kriegel for midterm 1: atom, chemical bond, inorganic nomenclature, stoichiometry, gases.
-const MID1 = ['atom', 'quantum', 'qnumbers', 'config', 'periodic', 'nomenclature', 'nomenclature', 'balancing', 'mole', 'mole', 'bonding', 'vsepr', 'gases', 'gases', 'concepts1'];
+const MID1 = ['atom', 'quantum', 'qnumbers', 'config', 'periodic', 'nomenclature', 'nomenclature', 'balancing', 'mole', 'mole', 'bonding', 'vsepr', 'gases1', 'gases1', 'concepts1'];
 const MID2 = ['gases', 'gases', 'liquids', 'solutions', 'solutions', 'solutions', 'thermo', 'thermo', 'equilibrium', 'acidbase', 'acidbase', 'electrochem', 'kinetics', 'concepts2', 'concepts2'];
 const FULL = () => ['atom', 'qnumbers', 'config', 'periodic', 'nomenclature', 'balancing', 'mole', 'vsepr', 'mo', 'gases', 'solutions', 'thermo', 'acidbase', 'concepts1', 'concepts2'];
 const MODES = [
   { id: 'full', name: 'Full exam test', desc: '15 questions on the whole course', get layout() { return FULL(); } },
   { id: 'mid1', name: 'Midterm 1 (27–28 Nov)', desc: 'Announced topics: atom, chemical bond, inorganic nomenclature, stoichiometry, gases', layout: MID1 },
+  ...(PAST.length >= 15 ? [{ id: 'past', name: 'Real past questions', desc: `15 random questions from the real PoliTo bank (${PAST.length} with checked answers)`, layout: Array(15).fill('past') }] : []),
   { id: 'mid2', name: 'Midterm 2 (9 Jan)', desc: 'Gases, liquids, solutions, thermodynamics, equilibrium, acids/bases, electrochemistry, kinetics', layout: MID2 },
 ];
 
